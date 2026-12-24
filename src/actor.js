@@ -1,6 +1,7 @@
 // A playable body: physics against the voxel world, forms, riding and presentation.
 // Driven by player input, by the computer friend, or by network snapshots.
 import * as THREE from '../vendor/three.module.min.js';
+import { Playout } from './playout.js';
 import { B, SOLID, LEAFY, DEF, KIND } from './blocks.js';
 import { FORMS, FORM_LIST, makeForm } from './characters.js';
 import { animate } from './anim.js';
@@ -17,7 +18,7 @@ export class Actor {
     this.int = { x: 0, z: 0, run: false, jump: false, held: false, down: false, pitch: 0 };
     this.hp = this.maxHp = 6; this.inv = 0; this.gnd = false; this.water = false; this.fly = false; this.stepV = 0; this.regen = 0;
     this.act = null; this.emo = null; this.cd = {}; this.shield = 0; this.speedUp = 0; this.giant = 0; this.safe = new THREE.Vector3(); this.safeT = 0;
-    this.rig = makeForm(this.form, look); G.scene.add(this.rig.g); this.remote = false; this.buf = []; this.time = rand(10);
+    this.rig = makeForm(this.form, look); G.scene.add(this.rig.g); this.remote = false; this.play = new Playout(); this.time = rand(10);
     this.blob = G.makeBlob(); this.pop = 1; this.sit = null; this.fishing = 0; this.talk = 0; this.coyote = 0; this.jumps = 0;
   }
   get other() { return this === this.G.me ? this.G.mate : this.G.me; }
@@ -140,16 +141,14 @@ export class Actor {
 
   // ---------------------------------------------------------------- network
   pack() { const a = this.act, p = this.pos, v = this.vel; return [r2(p.x), r2(p.y), r2(p.z), r2(this.yaw), r2(v.x), r2(v.y), r2(v.z), this.form, (this.gnd ? 1 : 0) | (this.water ? 2 : 0) | (this.fly ? 4 : 0) | (this.climb ? 8 : 0) | (this.sit ? 16 : 0) | (this.riding ? 32 : 0) | (this.ko ? 64 : 0) | (this.shield > 0 ? 128 : 0) | (this.fishing ? 256 : 0) | (this.speedUp > 0 ? 512 : 0), this.emo ? this.emo.n : 0, r2(this.hp), r2(this.pitch), a && a.n === 'fire' ? 1 : 0]; }
-  receive(s, now) { this.buf.push([now, s]); if (this.buf.length > 30) this.buf.shift(); this.last = now; }
+  receive(s, t) { this.play.push(t, performance.now() / 1000, s); }
   stepRemote(dt) {
     this.time += dt; if (this.act) { this.act.t += dt / this.act.d; if (this.act.t >= 1) this.act = null; }
-    const b = this.buf; if (!b.length) return; const lag = this.lag || 0.15, at = this.G.now - lag; while (b.length > 2 && b[1][0] <= at) b.shift();
-    const [ta, a] = b[0], [tb, c] = b[1] || b[0], f = b[1] ? clamp((at - ta) / Math.max(0.001, tb - ta), 0, 1.35) : 0; const last = c;
+    if (this.play.empty) return; let [px, py, pz, yaw, last, ahead] = this.play.at(performance.now() / 1000, dt); if (ahead && last[5] < 0 && !(last[8] & 63)) py = Math.max(py, this.G.world.ground(px, pz, Math.floor(last[1]))); // guessing ahead must not push them into the ground
     if (last[7] !== this.form) this.setForm(last[7], { fx: true, force: true });
-    const px = a[0] + (c[0] - a[0]) * f, py = a[1] + (c[1] - a[1]) * f, pz = a[2] + (c[2] - a[2]) * f; const jump = (px - this.pos.x) ** 2 + (py - this.pos.y) ** 2 + (pz - this.pos.z) ** 2 > 80; const k = jump ? 1 : 1 - Math.exp(-18 * dt);
     const fl = last[8], ride = fl & 32; this.gnd = !!(fl & 1); this.water = !!(fl & 2); this.fly = !!(fl & 4); this.climb = !!(fl & 8); this.sit = fl & 16 ? this.sit || {} : null; this.ko = !!(fl & 64); this.shield = fl & 128 ? 1 : 0; this.fishing = fl & 256 ? 1 : 0; this.speedUp = fl & 512 ? 1 : 0;
     if (ride && !this.riding && this.other) { this.riding = this.other; this.G.ev.emit('mount', this); } else if (!ride && this.riding) { this.riding = null; this.G.ev.emit('mount', this); }
-    if (this.riding) { this.follow(); } else { this.pos.x += (px - this.pos.x) * k; this.pos.y += (py - this.pos.y) * k; this.pos.z += (pz - this.pos.z) * k; const oy = this.yaw; this.yaw = dampA(this.yaw, a[3] + wrapA(c[3] - a[3]) * f, 16, dt); this.turn = damp(this.turn, clamp(wrapA(this.yaw - oy) / Math.max(dt, 0.001), -3, 3), 6, dt); this.vel.set(last[4], last[5], last[6]); }
+    if (this.riding) { this.follow(); } else { this.pos.set(px, py, pz); const oy = this.yaw; this.yaw = dampA(this.yaw, yaw, 20, dt); this.turn = damp(this.turn, clamp(wrapA(this.yaw - oy) / Math.max(dt, 0.001), -3, 3), 6, dt); this.vel.set(last[4], last[5], last[6]); }
     const e = last[9]; if (e && (!this.emo || this.emo.n !== e)) this.emo = { n: e, t: 0, d: 99 }; else if (!e) this.emo = null; this.hp = last[10]; this.pitch = last[11]; if (this.ko && !this.act) this.doAct('ko', 2.4); if (last[12]) this.act = { n: 'fire', t: 0.2, d: 1 };
     this.steps = (this.steps || 0) + Math.hypot(this.vel.x, this.vel.z) * dt; if (this.gnd && !this.riding && this.steps > (this.F.big ? 2.6 : 1.7)) { this.steps = 0; this.G.ev.emit('step', this); }
   }

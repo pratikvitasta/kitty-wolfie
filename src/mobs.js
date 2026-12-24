@@ -132,9 +132,10 @@ export class Mobs {
   finale() { const o = this.boss; if (!o || o.st !== SAD) return; this.fx('down', o); this.G.quests.flag('boss.hug'); }
 
   // ---------------------------------------------------------------- network snapshots
-  send() { const p = this.G.mate.pos, out = []; for (const o of this.list) if (o.fixed || dist2(o.pos.x, o.pos.z, p.x, p.z) < 58) out.push([o.id, o.type, r1(o.pos.x), r1(o.pos.y), r1(o.pos.z), r1(o.yaw), o.st, r1(o.hp), o.v, o.hide ? 1 : 0, o.act ? o.act.n : 0, o.gnd ? 1 : 0]); this.G.net.post('ms', out, 'fast'); }
+  // Only what changed (plus one more time, so it also stops), and everything about once a second.
+  send() { const p = this.G.mate.pos, out = [], all = this.G.now - (this.allT ?? -9) > 1.2; if (all) this.allT = this.G.now; for (const o of this.list) if (o.fixed || dist2(o.pos.x, o.pos.z, p.x, p.z) < 58) { const r = [o.id, o.type, r1(o.pos.x), r1(o.pos.y), r1(o.pos.z), r1(o.yaw), o.st, r1(o.hp), o.v, o.hide ? 1 : 0, o.act ? o.act.n : 0, o.gnd ? 1 : 0], k = r.join(); if (o.sk !== k) { o.sk = k; o.sn = 2; } if (o.sn > 0 || all) out.push(r); o.sn--; } if (out.length) this.G.net.post('ms', out, 'fast'); }
   receive(l) { const now = this.G.now; for (const s of l) { let o = this.m.get(s[0]); if (!o) { o = this.add(s[1], s[2], s[3], s[4], s[8], s[0]); o.yaw = s[5]; } if (o.type !== s[1]) continue; o.dt = clamp(now - (o.seen || now), 0.05, 0.5); o.vel.set((s[2] - (o.to ? o.to[0] : s[2])) / o.dt, s[11] ? 0 : 1, (s[4] - (o.to ? o.to[2] : s[4])) / o.dt); o.to = [s[2], s[3], s[4], s[5]]; o.st = s[6]; o.hp = s[7]; o.hide = s[9]; o.gnd = !!s[11]; if (s[10] && !o.act) o.act = { n: s[10], t: 0, d: 0.7 }; o.seen = now; } }
-  follow(o, dt) { if (this.G.now - (o.seen || 0) > 2) { this.del(o); return; } if (o.to) { o.pos.x = damp(o.pos.x, o.to[0], 9, dt); o.pos.y = damp(o.pos.y, o.to[1], 11, dt); o.pos.z = damp(o.pos.z, o.to[2], 9, dt); o.yaw = dampA(o.yaw, o.to[3], 9, dt); } }
+  follow(o, dt) { if (this.G.now - (o.seen || 0) > 3.2) { this.del(o); return; } if (o.to) { o.pos.x = damp(o.pos.x, o.to[0], 9, dt); o.pos.y = damp(o.pos.y, o.to[1], 11, dt); o.pos.z = damp(o.pos.z, o.to[2], 9, dt); o.yaw = dampA(o.yaw, o.to[3], 9, dt); } }
 }
 const a0 = (o) => o.st === CHASE, c50 = (o) => o.c.hp * 0.5;
 export { isVillager };

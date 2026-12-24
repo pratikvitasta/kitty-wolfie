@@ -7,8 +7,10 @@ Runs in the browser on computers and phones. Nothing to install, no account, no 
 ## Play together
 
 1. Both open the game's web address.
-2. One picks a character, then **Play online**. A room code appears, like `MOCHI-STAR-4821`.
-3. Send the invite link (or the code) to your friend. They open it and play the other character.
+2. Both pick a character and tap **Play online**.
+3. The game shows who else is waiting: **Kitty is online**. Tap **Play together**, and the other taps **Let them in**. Done.
+
+Next time you meet in the same room by yourselves, without asking. You can also send an invite link or a room code like `MOCHI-STAR-4821`: open the menu, then **Play together**. The same panel shows how good the connection is.
 
 You can be in different cities or countries. If your friend is offline, the computer plays them and steps aside when they join.
 
@@ -52,12 +54,15 @@ Then open <http://localhost:5178>. Any static file server works.
 npm test
 ```
 
+`node tests/online-check.mjs` plays 20 seconds over the real relays and prints the delay.
+
 ## How online play works
 
-- The two devices find each other through free public relay servers (EMQX, HiveMQ and Mosquitto test brokers), then try to connect **directly** (WebRTC). If a network blocks that, messages keep going through the relays, with a bit more delay.
+- The two devices find each other through free public relay servers (HiveMQ, shiftr.io, EMQX, Mosquitto and Eclipse), then try to connect **directly** (WebRTC). Many mobile networks block that. Then the game is played through the two quickest relays at once, about 10 updates a second, and anything important is repeated until it is confirmed.
+- **Lobby:** while you wait for a friend, everyone who has this web page open can see that a Kitty or a Wolfie is waiting, and on a phone or a computer. No names, no room code. Nobody gets in without your yes.
 - Messages through the relays are encrypted with a key made from the room code. **Treat the code like a password:** anyone who has it can take the free spot in your room.
 - A direct connection means the two devices can see each other's internet address, as in most video calls.
-- The relays are free services run by other people, without any promise that they stay up. The game uses whichever of the three answers. To use your own, change `BROKERS` in `src/net.js`.
+- The relays are free services run by other people, without any promise that they stay up. The game uses whichever of the five answer. To use your own, change `BROKERS` in `src/mqtt.js`.
 - Saves live in each browser. Story progress and buildings are copied between you whenever you play together. Coins, bag and looks belong to each device.
 
 ## Inside

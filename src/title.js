@@ -21,10 +21,15 @@ export class Title {
   pick(who) {
     this.G.audio.start(); this.G.audio.sfx('transform'); this.chosen = who; this.el.classList.add('chosen'); document.body.classList.toggle('wolfie', who === 'wolfie'); this.panel();
   }
+  near() { if (this.chosen && this.pn && this.pn.isConnected && !this.pm) { this.panel(); this.pn.style.animation = 'none'; } }
   panel(mode) {
     const who = this.chosen, me = FORMS[who].name, fr = who === 'kitty' ? 'Wolfie' : 'Kitty', go = (m, c) => { this.G.audio.start(); this.start(who, m, c); }; if (this.pn) this.pn.remove(); const kids = [h('button.btn.back', { onclick: () => { this.pn.remove(); this.chosen = null; this.el.classList.remove('chosen'); } }, 'Back')];
     const room = this.invite || this.G.save.room; if (mode === 'join') { const i = h('input.big', { type: 'text', placeholder: 'PAW-MOON-1234', 'aria-label': 'Room code', autocapitalize: 'characters', autocomplete: 'off', spellcheck: false, onkeydown: (e) => { if (e.key === 'Enter') ok(); } }), ok = () => { const c = cleanCode(i.value); if (c.length >= 5) go('room', c); else i.focus(); }; kids.push(h('h2', null, 'Join a room'), h('p', null, `Type the code ${fr} sent you.`), h('div.two', null, i, h('button.btn.main', { onclick: ok }, 'Join'))); setTimeout(() => i.focus(), 60); }
-    else kids.push(h('h2', null, `Hi, ${me}!`), h('p', null, `Play online, or start now and let the computer be ${fr}.`), h('div.stack', null, room ? h('button.btn.main', { onclick: () => go('room', room) }, icon('💌'), this.invite ? `Join ${fr} in ${room}` : `Back to room ${room}`) : null, h('button.btn' + (room ? '' : '.main'), { onclick: () => go('room', newCode()) }, icon('💞'), `Play online with ${fr}`), h('button.btn', { onclick: () => this.panel('join') }, icon('🔑'), 'I have a room code'), h('button.btn', { onclick: () => go('solo') }, icon('🏝️'), 'Play solo')));
+    else {
+      const here = this.G.net.waiting(who).slice(0, 2), nm = (o) => FORMS[o.who].name, inv = this.invite; kids.push(h('h2', null, `Hi, ${me}!`), h('p', null, here.length ? `${nm(here[0])} is waiting on a ${here[0].dev}.` : `Play online, or start now and let the computer be ${fr}.`), h('div.stack', null,
+        here.map((o, i) => h('button.btn' + (i ? '' : '.main'), { onclick: () => { go('room', room || newCode()); this.G.askFriend(o.id); } }, icon('💞'), `Play with ${nm(o)} now`)),
+        h('button.btn' + (here.length ? '' : '.main'), { onclick: () => go('room', room || newCode()) }, icon('💌'), inv ? `Join ${fr} in ${inv}` : here.length ? 'Wait in my own room' : `Play online with ${fr}`), h('button.btn', { onclick: () => this.panel('join') }, icon('🔑'), 'I have a room code'), h('button.btn', { onclick: () => go('solo') }, icon('🏝️'), 'Play solo')));
+    } this.pm = mode;
     this.pn = h(`div.pick.px.at${who[0]}`, null, kids); this.el.append(this.pn);
   }
   frame(dt) {

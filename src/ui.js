@@ -67,6 +67,14 @@ export class UI {
   tapWorld() { return false; }
   net() { const G = this.G, n = G.net, m = G.mate, nm = m ? (m.who === 'kitty' ? 'Kitty' : 'Wolfie') : ''; const t = { off: '', connecting: 'Connecting…', waiting: `Waiting for ${nm}`, relay: `${nm} is here`, direct: `${nm} is here`, full: 'Room is full', blocked: 'No connection' }[n.mode]; this.nets.textContent = n.lastProblem || t; this.nets.hidden = !t && !n.lastProblem; this.nets.classList.toggle('on', n.online); }
 
+  // Someone is in the lobby, or knocks.
+  friend() {
+    const G = this.G, n = G.net, nm = (o) => FORMS[o.who].name, no = (this.nope = this.nope || new Set()); let a, b, yes, t, not; const k = G.knock, wait = n.asked && n.near.get(n.asked.id), o = n.waiting(G.me.who).find((x) => !no.has(x.id));
+    if (n.online || !G.running) { /* nothing to ask */ } else if (k) { a = `${nm(k)} wants to play with you`; b = `They are on a ${k.dev}.`; t = 'Let them in'; yes = () => G.letIn(k); not = () => { G.knock = null; n.decline(k.id); no.add(k.id); this.friend(); }; } else if (wait) { a = `Asking ${nm(wait)}`; b = 'Waiting for a yes on the other side.'; } else if (o) { a = `${nm(o)} is online`; b = `On a ${o.dev}, waiting for a friend.`; t = 'Play together'; yes = () => G.askFriend(o.id); not = () => { no.add(o.id); this.friend(); }; }
+    const key = a + t; if (key === this.frK) return; this.frK = key; if (this.fr) this.fr.remove(); this.fr = null; this.frY = yes; this.frN = not; if (!a) return;
+    this.fr = h('div.knock.px', { role: 'status' }, h('b', null, a), h('span', null, b), yes ? h('div', null, h('button.btn.main', { onclick: yes }, h('span.key', null, 'Y'), t), h('button.btn', { onclick: not }, h('span.key', null, 'N'), 'Not now')) : null); this.hud.append(this.fr);
+  }
+
   // ---------------------------------------------------------------- bubbles and markers
   bubble(who, text, hgt = 0, p) { this.bubs = this.bubs.filter((b) => { if (who && b.who === who) { b.e.remove(); return false; } return true; }); const e = h('div.bub', null, h('div.px', null, text)); this.mk.append(e); this.bubs.push({ who, p: p ? { ...p } : null, h: hgt, e, t: 1.8 + text.length * 0.055 }); if (this.bubs.length > 6) this.bubs.shift().e.remove(); }
   marker(ic) { const e = h('div.mk', null, icon(ic), h('b')); this.mk.append(e); return { e, b: e.lastChild, ic: e.firstChild }; }
@@ -84,11 +92,11 @@ export class UI {
   typing(dt) { const c = this.G.cut; if (!c || !c.typing) return; c.n += dt * 46; const n = Math.min(c.full.length, c.n | 0); if (n !== c.p.textContent.length) { c.p.textContent = c.full.slice(0, n); if (n % 3 === 0) this.G.audio.sfx('talk'); } if (n >= c.full.length) this.talkDone(); }
 
   // ---------------------------------------------------------------- panel frame
-  open(title, body, { side, foot, onClose, id, money } = {}) {
-    const G = this.G; if (G.cut || this.dancing) return; if (document.pointerLockElement) document.exitPointerLock(); G.audio.sfx('open'); this.close(true); const x = h('button.btn', { onclick: () => this.close(), 'aria-label': 'Close' }, '✕'); const m = h('div.modal' + (side ? '.side' : ''), { onpointerdown: (e) => { if (e.target === m) this.close(); } }, h('section.panel.px', { role: 'dialog', 'aria-label': title }, h('header', null, h('h2', null, title), money ? h('span.money', null, icon('🪙'), this.mny = h('span', null, G.acts.m.coins)) : null, x), ...[body].flat(), foot)); this.root.append(m); this.stack.push({ m, onClose, id }); return m;
+  open(title, body, { side, foot, onClose, id, money, typing } = {}) {
+    const G = this.G; if (G.cut || this.dancing) return; if (document.pointerLockElement) document.exitPointerLock(); G.audio.sfx('open'); this.close(true); const x = h('button.btn', { onclick: () => this.close(), 'aria-label': 'Close' }, '✕'); const m = h('div.modal' + (side ? '.side' : ''), { onpointerdown: (e) => { if (e.target === m) this.close(); } }, h('section.panel.px', { role: 'dialog', 'aria-label': title }, h('header', null, h('h2', null, title), money ? h('span.money', null, icon('🪙'), this.mny = h('span', null, G.acts.m.coins)) : null, x), ...[body].flat(), foot)); this.root.append(m); this.stack.push({ m, onClose, id, typing }); return m;
   }
   close(quiet) { const s = this.stack.pop(); if (!s) return; s.m.remove(); if (s.onClose) s.onClose(); if (!quiet) this.G.audio.sfx('click'); }
-  key(c) { // keys while a panel is open
+  key(c) { if (this.fr && this.frY && !this.busy && !this.G.cut && (c === 'KeyY' || c === 'KeyN')) { (c === 'KeyY' ? this.frY : this.frN)(); return true; } // keys while a panel is open
     if (this.dancing) return this.danceKey(c); if (this.photoOn) { if (c === 'Escape' || c === 'KeyP') { this.photoEnd(); return true; } return false; } const s = this.stack[this.stack.length - 1]; if (!s) return false; if (c === 'Escape' || { map: 'KeyM', bag: 'KeyI', blocks: 'KeyB', emotes: 'KeyG', wardrobe: 'KeyO', quests: 'KeyJ' }[s.id] === c) { this.close(); return true; } return false; }
 
   // ---------------------------------------------------------------- per frame

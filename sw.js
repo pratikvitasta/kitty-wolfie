@@ -1,10 +1,10 @@
 // Keeps a copy of the game so it also opens without internet.
 // Online: always asks the server first, so a new version shows up on the next load.
-const CACHE = 'kw-1';
+const CACHE = 'kw-2';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'vendor/three.module.min.js',
   'fonts/nunito-600.woff2', 'fonts/nunito-800.woff2', 'fonts/pixelify-600.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['abilities', 'activities', 'actor', 'anim', 'audio', 'blocks', 'buddy', 'build', 'characters', 'dance', 'dom', 'fx', 'input', 'main', 'mesher', 'mobrigs', 'mobs', 'net', 'panels', 'portraits', 'quests', 'render', 'rig', 'structures', 'title', 'ui', 'util', 'world'].map((f) => `src/${f}.js`)];
+  ...['abilities', 'activities', 'actor', 'anim', 'audio', 'blocks', 'buddy', 'build', 'characters', 'dance', 'dom', 'fx', 'input', 'main', 'mesher', 'mobrigs', 'mobs', 'mqtt', 'net', 'panels', 'playout', 'portraits', 'quests', 'render', 'rig', 'structures', 'title', 'ui', 'util', 'world'].map((f) => `src/${f}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('kw-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
