@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kitty &amp; Wolfie</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="A blocky island adventure for two best friends who turn into cats, dragons, sirens and T-Rexes.">
+<meta name="theme-color" content="#2A2140">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kitty &amp; Wolfie">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/pixelify-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="title">
+<canvas id="c" aria-label="Game view"></canvas>
+<div id="ui"></div>
+<div id="rotate" role="status"><div class="phone"></div><b>Turn your phone sideways</b><span>Kitty and Wolfie need the room.</span></div>
+<noscript>This game needs JavaScript.</noscript>
+<div id="boot" role="status"><img src="icons/icon-192.png" alt="" width="96" height="96"><b>Loading the island</b><button type="button" class="btn" hidden onclick="sessionStorage.removeItem('kw.try');location.reload()">Try again</button></div>
+<script>
+// One lost file on a weak connection would leave the page empty: reload a few times, then ask.
+function bootFail() {
+  var n = +(sessionStorage.getItem('kw.try') || 0), b = document.getElementById('boot'); if (!b) return;
+  if (n < 3) { sessionStorage.setItem('kw.try', n + 1); setTimeout(function () { location.reload(); }, 700 * (n + 1)); return; }
+  b.querySelector('b').textContent = 'The game could not load. Check your internet.'; b.querySelector('button').hidden = false;
+}
+</script>
+<script type="module" src="src/main.js" onerror="bootFail()"></script>
+</body>
+</html>
